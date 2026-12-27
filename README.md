@@ -1,13 +1,13 @@
-# call_auto_record 通话自动录音（KernelSU 模块）v1.0.1
+# call_auto_record 通话自动录音（KernelSU 模块）v1.0.2
 
 一个运行在 KernelSU 上的通话自动录音模块：Android 原生 Java 守护进程（经 `app_process` 运行 DEX）负责监听通话状态并录音，Shell 脚本负责守护和配置，附带单文件 WebUI 配置界面。
 
-## ⚠️ 重要说明（测试范围）
+## ⚠️ 重要说明 / Disclaimer
 
-- **本项目仅在作者本人的一台设备上实际测试过**：一加 PJE110（OnePlus），Android 17（SDK 37），KernelSU。
-- **其他机型、系统版本、ROM 以及 Magisk / APatch 等其它 root 方案均未经验证**，不保证可用，可能存在无法启动、录不到声音、来电/去电识别不准、音量键触发失效等问题。
+- **本项目按 GNU General Public License v3.0（GPL-3.0）发布**（完整许可证见 [LICENSE](LICENSE)）。GPL-3.0 允许包括商业使用在内的使用、修改与再分发，但分发本项目或其衍生作品时须遵守 GPL-3.0 的相应义务（提供对应源代码、保留版权与许可声明、附上许可证等）。
+- 本项目按“现状”提供，**不提供任何明示或默示的担保，不保证可用或兼容任何设备**。目前仅在有限设备环境上做过测试，其他机型、系统版本、ROM 以及 Magisk / APatch 等其它 root 方案均未经验证，可能出现无法启动、录不到声音、来电/去电识别不准、音量键触发失效等问题，使用风险自负。
 - 本项目依赖系统私有行为（`getevent`、`dumpsys telephony.registry`、`content://call_log`、`AudioRecord` 的 `VOICE_CALL` 音源等），不同厂商 ROM 差异较大，请自行测试评估。
-- 请遵守所在地区关于通话录音的法律法规，仅用于自己拥有或已获授权的设备与通话。
+- 请遵守所在地区关于通话录音的法律法规，仅对您拥有或已获授权的设备与通话进行录音。上述说明不构成对 GPL-3.0 许可范围的额外限制。
 
 ## 功能
 
@@ -50,7 +50,7 @@ call_auto_record/
 
 ## 安装
 
-1. 下载 Release 中的 `call_auto_record-v1.0.1.zip`（或用 `zip` 把本目录打包，`module.prop` 位于 zip 根目录）。
+1. 下载 Release 中的 `call_auto_record-v1.0.2.zip`（或用 `zip` 把本目录打包，`module.prop` 位于 zip 根目录）。
 2. 在 KernelSU 管理器中「安装模块」选择该 zip，重启手机。
 3. 打开模块 WebUI 进行配置；或直接编辑 `/data/adb/call_auto_record/config.conf` 后执行：
    ```sh
@@ -93,26 +93,20 @@ javac --release 8 -encoding UTF-8 -d classes -cp "$ANDROID_HOME/platforms/androi
 cp out/classes.dex bin/recorder.dex
 ```
 
-方式二：在手机上的 Zafiro 环境使用自带 ecj/d8 编译：
+方式二：在已安装 JDK 与 Android SDK Build-Tools 的机器上，使用 `d8` 生成 DEX（命令同上，按实际 SDK 路径调整 `ANDROID_HOME` 与 build-tools 版本）。仓库中的 `bin/recorder.dex` 应由 `src/CallRecorder.java` 编译得到；修改 Java 源码后请重新生成 DEX。`CallRecorder.java` 通过反射调用 `AudioRecord`、`MediaCodec`、`MediaMuxer`、`Vibrator` 等 API，以降低对编译期 Android 桩类的依赖。
 
-```sh
-CACHE=/data/data/com.niki914.zafiro/code_cache/dex-compiler/<hash>
-mkdir -p classes out
-dalvikvm -cp "$CACHE/ecj-dex.jar" org.eclipse.jdt.internal.compiler.batch.Main \
-  -source 1.8 -target 1.8 -nowarn -proc:none \
-  -d classes -cp "$CACHE/stubs.jar" src/CallRecorder.java
-dalvikvm -cp "$CACHE/d8-dex.jar" com.android.tools.r8.D8 \
-  --lib "$CACHE/stubs.jar" --output out $(find classes -name '*.class')
-cp out/classes.dex bin/recorder.dex
-```
-
-> 注意：stubs.jar 不含 android.media / android.telephony 类，因此 CallRecorder.java 通过反射调用 AudioRecord、MediaCodec、MediaMuxer、Vibrator 等 API。
+> 本项目采用 GPL-3.0，源码与构建所需文件均在本仓库中；打包脚本 `build.sh` 仅负责把模块文件与源码打包为 ZIP，不包含预编译的私有依赖。
 
 ## 更新记录
 
+- **v1.0.2**：许可证变更为 GNU GPL-3.0；清理文档中的个人设备与第三方工具环境信息，补充隐私与免责说明；模块作者字段改为通用贡献者标识。
 - **v1.0.1**：取消“音量下连按 5 次”触发，仅保留音量上+下同时按住；振动反馈改为 一长+一短=开始、连续 3 次短振=结束、两次长振=失败；启动失败时也会给出失败振动。
 - **v1.0.0**：首个版本。
 
 ## License
 
-[MIT](LICENSE)
+本项目采用 **GNU General Public License v3.0（GPL-3.0）**，完整未经修改的许可证文本见 [LICENSE](LICENSE)。
+
+- 本项目允许包括商业用途在内的使用、修改与再分发；分发衍生作品或二进制时须遵守 GPL-3.0 的义务，包括向接收者提供对应源代码、保留版权与许可声明、附带许可证文本等。
+- 本项目按“现状”提供，不附带任何明示或默示的担保；作者与贡献者不对使用或无法使用本项目造成的损失负责（以 GPL-3.0 及适用法律为准）。
+- 项目源代码、构建说明与安装包均通过本仓库及对应的 GitHub Release 提供。
