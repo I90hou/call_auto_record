@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>通话自动录音</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 14px 40px;
+    font-family: -apple-system, "Noto Sans SC", "MiSans", system-ui, sans-serif;
+    background: #101216; color: #e6e8ee; font-size: 14px; line-height: 1.5;
+  }
+  h1 { font-size: 19px; margin: 4px 0 2px; font-weight: 600; }
+  .sub { color: #8b93a1; font-size: 12px; margin-bottom: 14px; }
+  .card {
+    background: #1a1d24; border: 1px solid #272b35; border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .card h2 { font-size: 13px; color: #9aa3b2; font-weight: 600; margin: 0 0 10px; letter-spacing: .5px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+  .row + .row { border-top: 1px solid #232733; }
+  .k { color: #8b93a1; font-size: 13px; }
+  .v { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; word-break: break-all; }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill.ok { background: #12351f; color: #5ee08a; }
+  .pill.warn { background: #3a2c10; color: #f3c15b; }
+  .pill.bad { background: #3b1519; color: #ff7a86; }
+  .pill.off { background: #262a33; color: #9aa3b2; }
+  .field { padding: 8px 0; }
+  .field + .field { border-top: 1px solid #232733; }
+  .field .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .field label { font-size: 13px; }
+  .field .hint { color: #7d8593; font-size: 11.5px; margin-top: 5px; }
+  input[type=text], input[type=number], select {
+    background: #12151b; color: #e6e8ee; border: 1px solid #2c313d; border-radius: 9px;
+    padding: 7px 9px; font-size: 14px; width: 110px; text-align: right;
+  }
+  input[type=text].wide { width: 100%; text-align: left; margin-top: 4px; }
+  input[type=number] { width: 96px; }
+  input[type=text]:focus, input[type=number]:focus, select:focus { outline: none; border-color: #4f8cff; }
+  select { width: 100%; text-align: left; }
+  .chkrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .chk {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #12151b; border: 1px solid #2c313d; border-radius: 9px;
+    padding: 7px 10px; font-size: 13px;
+  }
+  .chk input { accent-color: #4f8cff; width: 16px; height: 16px; margin: 0; }
+  .btns { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 10px; }
+  button {
+    flex: 1 1 130px; padding: 11px 12px; border-radius: 11px; border: 0;
+    background: #262c39; color: #e6e8ee; font-size: 14px; font-weight: 600;
+  }
+  button.primary { background: #3f7cf5; color: #fff; }
+  button.danger { background: #4a1d22; color: #ff8a95; }
+  button.small { flex: 0 0 auto; padding: 8px 11px; font-size: 13px; border-radius: 9px; }
+  button:active { filter: brightness(.85); }
+  button:disabled { opacity: .5; }
+  pre {
+    background: #0d0f13; border: 1px solid #232733; border-radius: 10px;
+    padding: 10px; margin: 0; font-size: 11.5px; line-height: 1.55;
+    color: #b9c2d0; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    max-height: 260px; overflow-y: auto;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+    background: #2b3242; color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 88%;
+    text-align: center; z-index: 20;
+  }
+  .toast.show { opacity: 1; }
+  .warn-note { color: #f3c15b; font-size: 12px; margin-top: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; min-height: 4px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #12151b; border: 1px solid #2c313d; border-radius: 999px;
+    padding: 5px 10px; font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  .chip button {
+    flex: 0 0 auto; padding: 0 2px; background: transparent; color: #ff8a95;
+    font-size: 15px; line-height: 1; border-radius: 999px;
+  }
+  .addrow { display: flex; gap: 8px; margin-top: 8px; }
+  .addrow input { flex: 1 1 auto; width: auto; text-align: left; }
+  .addrow button { flex: 0 0 auto; padding: 8px 14px; border-radius: 9px; }
+  .librow { margin-bottom: 9px; }
+  .librow .k { display: block; margin-bottom: 4px; }
+  .playrow { display: flex; gap: 8px; align-items: stretch; margin-top: 9px; }
+  .playrow button { flex: 1 1 0; }
+  .playrow button.starred { background: #3a2c10; color: #f3c15b; }
+  .empty { color: #7d8593; font-size: 12.5px; padding: 6px 0; }
+</style>
+</head>
+<body>
+  <h1>通话自动录音 <span style="color:#7d8593;font-weight:400;font-size:13px">v1.0.0</span></h1>
+  <div class="sub">AAC 32kbps · 按号码分文件夹存 /sdcard/Record · 星标文件不清理</div>
+
+  <div class="card">
+    <h2>运行状态</h2>
+    <div class="row"><span class="k">模块</span><span id="stModule" class="pill off">读取中…</span></div>
+    <div class="row"><span class="k">守护进程</span><span id="stDaemon" class="pill off">—</span></div>
+    <div class="row"><span class="k">通话状态</span><span id="stState" class="pill off">—</span></div>
+    <div class="row"><span class="k">当前号码</span><span class="v" id="stNumber">—</span></div>
+    <div class="row"><span class="k">当前文件</span><span class="v" id="stFile" style="font-size:11.5px;font-weight:400">—</span></div>
+    <div class="row"><span class="k">录音占用</span><span class="v" id="stDisk">—</span></div>
+    <div class="row"><span class="k">星标文件</span><span class="v" id="stStarred">—</span></div>
+    <div class="row"><span class="k">下次清理</span><span class="v" id="stNextClean">—</span></div>
+    <div id="stError" class="warn-note"></div>
+  </div>
+
+  <div class="card">
+    <h2>录音规则</h2>
+
+    <div class="field">
+      <div class="top"><label>启用自动录音</label>
+        <label class="chk"><input type="checkbox" id="ENABLED"> 开启</label></div>
+      <div class="hint">关闭后不再启动录音，已有录音与清理不受影响</div>
+    </div>
+
+    <div class="field">
+      <div class="top"><label>未知来电录音</label>
+        <label class="chk"><input type="checkbox" id="RECORD_UNKNOWN"> 开启</label></div>
+      <div class="hint">开启时，不在通讯录中的号码（未知来电）也会录音；关闭则只录下方名单内号码。来电、去电均适用</div>
+    </div>
+
+    <div class="field">
+      <label>录音号码名单（手动添加）</label>
+      <div class="addrow">
+        <input type="text" id="numInput" inputmode="tel" placeholder="输入号码，如 13800138000 或 10086">
+        <button class="primary" id="btnAddNum">新增</button>
+      </div>
+      <div id="numChips" class="chips"></div>
+      <div class="hint">名单内号码始终录音（即使“未知来电录音”关闭），来电与去电都录。支持 +86 前缀，按后 11 位匹配</div>
+    </div>
+
+    <div class="field">
+      <div class="top"><label>手动录音触发方式</label>
+        <select id="TRIGGER_MODE" style="width:215px">
+          <option value="combo">音量上+下 同时按住</option>
+          <option value="off">关闭</option>
+        </select></div>
+      <div class="hint">触发一次 = <b>开始</b>手动录音，再触发一次 = <b>停止并保存</b>。<br>同时按音量上+下约 0.3 秒：两键音量增减互相抵消、基本不改变音量，日常调音量不会误触发。<br>通话中触发 = 强制录当前通话（存对应号码文件夹）；非通话触发 = 麦克风录音（存“手动录音”文件夹）。<br>振动反馈：<b>一长 + 一短 = 开始</b>，<b>连续 3 次快速短振 = 结束</b>，<b>两次长振 = 失败</b>；状态卡同步显示“手动录音中”。</div>
+    </div>
+
+    <div class="field">
+      <div class="top"><label>录音保留天数</label><input type="number" id="KEEP_DAYS" min="0" max="3650" step="1" value="30"></div>
+      <div class="hint">0 表示不自动清理；带星标的文件永远不会被清理</div>
+    </div>
+
+    <div class="field">
+      <div class="top"><label>清理周期 (小时)</label><input type="number" id="CLEAN_INTERVAL_HOURS" min="1" step="1" value="24"></div>
+      <div class="hint">每隔多少小时循环执行一次过期清理（≥1，不设上限，如 24=每天，168=每周）</div>
+    </div>
+
+    <div class="btns">
+      <button class="primary" id="btnSave">保存并应用</button>
+      <button id="btnReset">恢复默认值</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>录音库</h2>
+    <div class="librow">
+      <span class="k">号码</span>
+      <select id="numSel"><option value="">读取中…</option></select>
+    </div>
+    <div class="librow">
+      <span class="k">录音文件</span>
+      <select id="fileSel"><option value="">—</option></select>
+    </div>
+    <div id="libInfo" class="empty"></div>
+    <div class="playrow">
+      <button id="btnPlay" disabled>▶ 播放</button>
+      <button id="btnStar" disabled>☆ 星标</button>
+    </div>
+    <div class="btns">
+      <button id="btnRefreshLib">刷新列表</button>
+    </div>
+    <div class="hint" style="margin-top:6px">星标文件在自动清理时会被跳过。播放会临时读取文件（点击停止即可释放）</div>
+  </div>
+
+  <div class="card">
+    <h2>操作</h2>
+    <div class="btns">
+      <button id="btnToggle">启用 / 禁用模块</button>
+      <button id="btnRestart">重启守护进程</button>
+    </div>
+    <div class="btns">
+      <button id="btnClean">立即清理过期录音</button>
+      <button id="btnLog">刷新日志</button>
+    </div>
+    <div class="btns">
+      <button class="danger" id="btnUninstall">卸载模块</button>
+    </div>
+    <div id="note" class="warn-note"></div>
+  </div>
+
+  <div class="card">
+    <h2>最近日志</h2>
+    <pre id="logBox">点击“刷新日志”查看</pre>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  const CLI = "/data/adb/modules/call_auto_record/bin/call_record.sh";
+  const DEFAULTS = {
+    ENABLED: "1",
+    RECORD_UNKNOWN: "1",
+    TRIGGER_MODE: "combo",
+    SELECTED_NUMBERS: "",
+    KEEP_DAYS: "30",
+    CLEAN_INTERVAL_HOURS: "24"
+  };
+  const $ = (id) => document.getElementById(id);
+  const hasKsu = typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
+
+  let seq = 0;
+  function sh(command) {
+    return new Promise((resolve) => {
+      if (!hasKsu) {
+        resolve({ errno: -1, stdout: "", stderr: "not in KernelSU WebUI" });
+        return;
+      }
+      const cb = "__car_cb_" + (++seq) + "_" + Date.now();
+      window[cb] = (errno, stdout, stderr) => {
+        delete window[cb];
+        resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+      };
+      try {
+        window.ksu.exec(command, JSON.stringify({}), cb);
+      } catch (e) {
+        delete window[cb];
+        resolve({ errno: -1, stdout: "", stderr: String(e) });
+      }
+    });
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function setPill(el, text, cls) {
+    el.textContent = text;
+    el.className = "pill " + cls;
+  }
+
+  function fmtTime(ts) {
+    if (!ts) return "—";
+    const d = new Date(ts * 1000);
+    const p = (n) => (n < 10 ? "0" + n : "" + n);
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate())
+      + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / 1024 / 1024).toFixed(2) + " MB";
+  }
+
+  let state = null;
+  let busy = false;
+
+  // ---------- status ----------
+  function renderState(s) {
+    state = s;
+    setPill($("stModule"), s.module_disabled ? "已禁用" : "已启用", s.module_disabled ? "off" : "ok");
+    setPill($("stDaemon"),
+      s.daemon_running ? (s.recorder_running ? "运行中" : "守护运行/监控未就绪") : "未运行",
+      s.daemon_running ? (s.recorder_running ? "ok" : "warn") : "bad");
+
+    const map = { idle: ["空闲", "off"], ringing: ["响铃中", "warn"], recording: ["自动录音中", "ok"], manual: ["手动录音中", "ok"], call: ["通话中（未录音）", "warn"] };
+    const st = map[s.state] || [s.state || "—", "off"];
+    setPill($("stState"), st[0], st[1]);
+    $("stNumber").textContent = s.number || "—";
+    $("stFile").textContent = s.file ? s.file.replace("/data/media/0/Record/", "") : "—";
+    $("stDisk").textContent = s.disk_kb >= 1024 ? (s.disk_kb / 1024).toFixed(2) + " MB" : s.disk_kb + " KB";
+    $("stStarred").textContent = s.starred_count + " 个";
+    $("stNextClean").textContent = s.next_clean > 0 ? fmtTime(s.next_clean) : "—";
+    $("stError").textContent = s.error ? "录音错误: " + s.error : "";
+  }
+
+  async function refresh() {
+    if (!hasKsu) {
+      setPill($("stModule"), "未在 WebUI 中打开", "warn");
+      $("note").textContent = "请从 KernelSU 管理器 → 模块 → 通话自动录音 → WebUI 打开本页面";
+      return;
+    }
+    const r = await sh("sh " + CLI + " status-json");
+    if (r.errno !== 0) {
+      $("note").textContent = "读取状态失败: " + (r.stderr || r.errno);
+      return;
+    }
+    try {
+      const s = JSON.parse(r.stdout.trim());
+      const first = state === null;
+      renderState(s);
+      if (first) fillForm(s.config);
+      $("note").textContent = "";
+    } catch (e) {
+      $("note").textContent = "解析状态失败: " + e.message;
+    }
+  }
+
+  // ---------- settings form ----------
+  let selectedNumbers = [];
+
+  function normNumber(v) {
+    return String(v || "").replace(/[^\d+]/g, "").replace(/^\+86/, "").replace(/^86(?=\d{11}$)/, "");
+  }
+
+  function renderChips() {
+    const box = $("numChips");
+    box.innerHTML = "";
+    if (!selectedNumbers.length) {
+      const d = document.createElement("div");
+      d.className = "empty";
+      d.textContent = "（名单为空）";
+      box.appendChild(d);
+      return;
+    }
+    selectedNumbers.forEach((n, idx) => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = n;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "×";
+      b.title = "移除";
+      b.addEventListener("click", () => {
+        selectedNumbers.splice(idx, 1);
+        renderChips();
+      });
+      chip.appendChild(b);
+      box.appendChild(chip);
+    });
+  }
+
+  function fillForm(cfg) {
+    cfg = cfg || DEFAULTS;
+    $("ENABLED").checked = cfg.ENABLED !== "0";
+    $("RECORD_UNKNOWN").checked = cfg.RECORD_UNKNOWN !== "0";
+    $("TRIGGER_MODE").value = (cfg.TRIGGER_MODE === "off") ? "off" : "combo";
+    $("KEEP_DAYS").value = cfg.KEEP_DAYS || "30";
+    $("CLEAN_INTERVAL_HOURS").value = cfg.CLEAN_INTERVAL_HOURS || "24";
+    selectedNumbers = String(cfg.SELECTED_NUMBERS || "")
+      .split(/[,;\s]+/).map(normNumber).filter(Boolean);
+    selectedNumbers = Array.from(new Set(selectedNumbers));
+    renderChips();
+  }
+
+  $("btnAddNum").addEventListener("click", () => {
+    const raw = $("numInput").value.trim();
+    if (!raw) { toast("请输入号码"); return; }
+    if (!/^[+\d][\d\s\-]*$/.test(raw)) { toast("号码格式不正确"); return; }
+    const n = normNumber(raw);
+    if (n.length < 3 || n.length > 20) { toast("号码长度不正确"); return; }
+    if (selectedNumbers.includes(n)) { toast("该号码已在名单中"); return; }
+    selectedNumbers.push(n);
+    $("numInput").value = "";
+    renderChips();
+  });
+  $("numInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("btnAddNum").click(); }
+  });
+
+  function validateAndCollect() {
+    const keep = parseInt($("KEEP_DAYS").value, 10);
+    if (isNaN(keep) || keep < 0 || keep > 3650) return { err: "保留天数需为 0~3650 的整数" };
+    const intv = parseInt($("CLEAN_INTERVAL_HOURS").value, 10);
+    if (isNaN(intv) || intv < 1 || intv > 99999999) return { err: "清理周期需为不小于 1 的整数" };
+    return {
+      vals: {
+        ENABLED: $("ENABLED").checked ? "1" : "0",
+        RECORD_UNKNOWN: $("RECORD_UNKNOWN").checked ? "1" : "0",
+        TRIGGER_MODE: $("TRIGGER_MODE").value,
+        SELECTED_NUMBERS: selectedNumbers.join(","),
+        KEEP_DAYS: String(keep),
+        CLEAN_INTERVAL_HOURS: String(intv)
+      }
+    };
+  }
+
+  async function save() {
+    if (busy) return;
+    const res = validateAndCollect();
+    if (res.err) { toast(res.err); return; }
+    const vals = res.vals;
+    const args = Object.keys(vals).map((k) => k + "='" + vals[k] + "'").join(" ");
+    busy = true;
+    $("btnSave").disabled = true;
+    try {
+      const r1 = await sh("sh " + CLI + " set-config " + args);
+      if (r1.errno !== 0) { toast("保存失败: " + (r1.stderr || r1.stdout || "无效参数").trim()); return; }
+      const r2 = await sh("sh " + CLI + " restart");
+      toast(r2.errno === 0 ? "已保存并重启守护进程" : "已保存，但重启失败: " + r2.stderr.trim());
+      await refresh();
+      await loadLog();
+    } finally {
+      busy = false;
+      $("btnSave").disabled = false;
+    }
+  }
+
+  $("btnSave").addEventListener("click", save);
+  $("btnReset").addEventListener("click", () => {
+    fillForm(DEFAULTS);
+    toast("已填入默认值，点击“保存并应用”生效");
+  });
+
+  // ---------- library ----------
+  let numbers = [];
+  let files = [];
+  let audioEl = new Audio();
+  let currentBlobUrl = null;
+  let playing = false;
+
+  function stopPlayback() {
+    try { audioEl.pause(); } catch (e) {}
+    try { audioEl.removeAttribute("src"); audioEl.load(); } catch (e) {}
+    if (currentBlobUrl) {
+      try { URL.revokeObjectURL(currentBlobUrl); } catch (e) {}
+      currentBlobUrl = null;
+    }
+    playing = false;
+    updatePlayButton();
+  }
+
+  function updatePlayButton() {
+    const file = files[$("fileSel").selectedIndex];
+    $("btnPlay").disabled = !file;
+    $("btnStar").disabled = !file;
+    if (playing) {
+      $("btnPlay").textContent = "⏸ 停止";
+      $("btnPlay").classList.add("primary");
+    } else {
+      $("btnPlay").textContent = "▶ 播放";
+      $("btnPlay").classList.remove("primary");
+    }
+    if (file) {
+      $("btnStar").textContent = file.starred ? "★ 已星标" : "☆ 星标";
+      $("btnStar").classList.toggle("starred", !!file.starred);
+      $("libInfo").textContent = fmtSize(file.size) + " · " + fmtTime(file.mtime / 1000)
+        + " · " + file.name;
+    } else {
+      $("btnStar").textContent = "☆ 星标";
+      $("btnStar").classList.remove("starred");
+      $("libInfo").textContent = "";
+    }
+  }
+
+  function prettyName(name) {
+    let d = name.replace(/\.(m4a|amr|3gp)$/i, "");
+    const m = d.match(/(\d{8})-(\d{6})/);
+    if (m) {
+      const ds = m[1], ts = m[2];
+      return ds.slice(0, 4) + "-" + ds.slice(4, 6) + "-" + ds.slice(6, 8)
+        + " " + ts.slice(0, 2) + ":" + ts.slice(2, 4) + ":" + ts.slice(4, 6);
+    }
+    return d;
+  }
+
+  async function loadNumbers(preferFolder) {
+    const r = await sh("sh " + CLI + " list-numbers");
+    if (r.errno !== 0) { toast("读取号码列表失败"); return; }
+    try {
+      numbers = JSON.parse(r.stdout.trim() || "[]");
+    } catch (e) {
+      numbers = [];
+    }
+    const sel = $("numSel");
+    const prev = preferFolder || sel.value;
+    sel.innerHTML = "";
+    if (!numbers.length) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "（暂无录音）";
+      sel.appendChild(o);
+      files = [];
+      fillFileSelect();
+      return;
+    }
+    numbers.forEach((n) => {
+      const o = document.createElement("option");
+      o.value = n.folder;
+      o.textContent = n.folder + "（" + n.count + " 条 · " + fmtSize(n.size_kb * 1024) + "）";
+      sel.appendChild(o);
+    });
+    if (prev && numbers.some((n) => n.folder === prev)) {
+      sel.value = prev;
+    }
+    await loadFiles();
+  }
+
+  function fillFileSelect() {
+    const sel = $("fileSel");
+    sel.innerHTML = "";
+    if (!files.length) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "（该号码暂无录音）";
+      sel.appendChild(o);
+      updatePlayButton();
+      return;
+    }
+    files.forEach((f, i) => {
+      const o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = (f.starred ? "★ " : "") + prettyName(f.name) + " · " + fmtSize(f.size);
+      sel.appendChild(o);
+    });
+    sel.selectedIndex = 0;
+    updatePlayButton();
+  }
+
+  async function loadFiles(preferName) {
+    const folder = $("numSel").value;
+    if (!folder) {
+      files = [];
+      fillFileSelect();
+      return;
+    }
+    const r = await sh("sh " + CLI + " list-files '" + folder + "'");
+    if (r.errno !== 0) { toast("读取录音列表失败"); return; }
+    try {
+      files = JSON.parse(r.stdout.trim() || "[]");
+    } catch (e) {
+      files = [];
+    }
+    fillFileSelect();
+    if (preferName) {
+      const idx = files.findIndex((f) => f.name === preferName);
+      if (idx >= 0) {
+        $("fileSel").selectedIndex = idx;
+        updatePlayButton();
+      }
+    }
+  }
+
+  $("numSel").addEventListener("change", async () => {
+    stopPlayback();
+    await loadFiles();
+  });
+  $("fileSel").addEventListener("change", () => {
+    stopPlayback();
+    updatePlayButton();
+  });
+
+  async function playCurrent() {
+    if (playing) {
+      stopPlayback();
+      return;
+    }
+    const file = files[$("fileSel").selectedIndex];
+    if (!file) return;
+    if (file.size <= 0) { toast("空文件"); return; }
+    const CHUNK = 65536;
+    const total = Math.ceil(file.size / CHUNK);
+    $("btnPlay").disabled = true;
+    $("btnPlay").textContent = "加载 0%";
+    const parts = [];
+    try {
+      for (let i = 0; i < total; i++) {
+        const r = await sh("sh " + CLI + " read-chunk '" + file.rel + "' " + i);
+        if (r.errno !== 0) {
+          toast("读取失败: " + (r.stderr || "").trim());
+          $("btnPlay").disabled = false;
+          updatePlayButton();
+          return;
+        }
+        const b64 = r.stdout.replace(/\s+/g, "");
+        const bin = atob(b64);
+        const arr = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+        parts.push(arr);
+        $("btnPlay").textContent = "加载 " + Math.round((i + 1) / total * 100) + "%";
+      }
+      const blob = new Blob(parts, { type: "audio/mp4" });
+      currentBlobUrl = URL.createObjectURL(blob);
+      audioEl.src = currentBlobUrl;
+      playing = true;
+      $("btnPlay").disabled = false;
+      updatePlayButton();
+      await audioEl.play().catch(() => {});
+    } catch (e) {
+      toast("播放失败: " + e.message);
+      $("btnPlay").disabled = false;
+      stopPlayback();
+    }
+  }
+
+  audioEl.addEventListener("ended", () => {
+    stopPlayback();
+  });
+  audioEl.addEventListener("error", () => {
+    toast("音频播放出错");
+    stopPlayback();
+  });
+
+  $("btnPlay").addEventListener("click", playCurrent);
+
+  $("btnStar").addEventListener("click", async () => {
+    const file = files[$("fileSel").selectedIndex];
+    if (!file) return;
+    const cmd = file.starred ? "unstar" : "star";
+    const r = await sh("sh " + CLI + " " + cmd + " '" + file.rel + "'");
+    if (r.errno !== 0) {
+      toast("星标操作失败: " + (r.stderr || "").trim());
+      return;
+    }
+    file.starred = !file.starred;
+    const keepName = file.name;
+    const folder = $("numSel").value;
+    await loadNumbers(folder);
+    await loadFiles(keepName);
+    await refresh();
+    toast(file.starred ? "已加星标，不会被自动清理" : "已取消星标");
+  });
+
+  $("btnRefreshLib").addEventListener("click", async () => {
+    const folder = $("numSel").value;
+    await loadNumbers(folder);
+    await refresh();
+    toast("列表已刷新");
+  });
+
+  // ---------- operations ----------
+  async function loadLog() {
+    const r = await sh("sh " + CLI + " log 100");
+    $("logBox").textContent = r.stdout.trim() || "(暂无日志)";
+  }
+
+  $("btnToggle").addEventListener("click", async () => {
+    if (!state) return;
+    const r = await sh("sh " + CLI + (state.module_disabled ? " enable" : " disable"));
+    toast(r.errno === 0 ? (state.module_disabled ? "已启用" : "已禁用") : "操作失败: " + r.stderr.trim());
+    await refresh();
+  });
+
+  $("btnRestart").addEventListener("click", async () => {
+    const r = await sh("sh " + CLI + " restart");
+    toast(r.errno === 0 ? "守护进程已重启" : "重启失败: " + r.stderr.trim());
+    await refresh();
+    await loadLog();
+  });
+
+  $("btnClean").addEventListener("click", async () => {
+    const r = await sh("sh " + CLI + " clean-now");
+    toast(r.errno === 0 ? "清理完成" : "清理失败: " + r.stderr.trim());
+    await loadLog();
+    await refresh();
+    await loadNumbers($("numSel").value);
+  });
+
+  $("btnLog").addEventListener("click", async () => {
+    await loadLog();
+    toast("日志已刷新");
+  });
+
+  $("btnUninstall").addEventListener("click", async () => {
+    if (!window.confirm("确定卸载模块？将停止守护进程并删除模块与配置/日志。\n/sdcard/Record 中已录制的文件会保留。")) return;
+    const r = await sh("sh " + CLI + " uninstall");
+    toast(r.errno === 0 ? "已卸载，建议重启设备" : "卸载失败: " + r.stderr.trim());
+  });
+
+  (async function init() {
+    if (hasKsu) {
+      try { if (window.ksu.fullScreen) window.ksu.fullScreen(false); } catch (e) {}
+    }
+    await refresh();
+    await loadLog();
+    await loadNumbers();
+    setInterval(refresh, 5000);
+    setInterval(loadLog, 15000);
+  })();
+})();
+</script>
+</body>
+</html>
